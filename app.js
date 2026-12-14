@@ -566,7 +566,13 @@
   // ---------- files ----------
   function fetchBin(path) { return fetch(path).then(function (r) { if (!r.ok) throw new Error(path); return r.arrayBuffer(); }); }
   function fetchText(path) { return fetch(path).then(function (r) { if (!r.ok) throw new Error(path); return r.text(); }); }
-  function tplPath(t) { return 'templates/' + (t === 'multi' ? 'multiple-buildings.dotx' : 'single-building.dotx'); }
+  // Templates come from templates.js (base64), so the page works where .dotx files cannot be served.
+  function tplBytes(t) {
+    var b64 = window.FRPB_TEMPLATES && window.FRPB_TEMPLATES[t === 'multi' ? 'multi' : 'single'];
+    if (!b64) return Promise.reject(new Error('templates.js did not load'));
+    var bin = atob(b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return Promise.resolve(u8);
+  }
   function saveBlob(name, blob) {
     function anchor() { var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
     if (window.claude && window.claude.use) return window.claude.use('downloads').then(function (d) { if (d) return d.save({ filename: name, data: blob }); anchor(); }).catch(function () { anchor(); });
@@ -584,7 +590,7 @@
     var m = missing(); if (m.length) { msg.style.color = 'var(--warn)'; msg.textContent = 'Still needed: ' + m.join(', ') + '.'; return; }
     $('export').disabled = true; msg.textContent = 'Preparing photos ...';
     var R = baseReport(); R.sections = blankSections();
-    Promise.all([fetchBin(tplPath(S.tpl)), allPhotos(function (a, b) { msg.textContent = 'Preparing photos ... ' + a + ' of ' + b; })]).then(function (r) {
+    Promise.all([tplBytes(S.tpl), allPhotos(function (a, b) { msg.textContent = 'Preparing photos ... ' + a + ' of ' + b; })]).then(function (r) {
       msg.textContent = 'Building the Word file ...';
       return FRPBuild.build(R, r[0], r[1], JSZip);
     }).then(function (res) {
@@ -603,7 +609,7 @@
     out.file('00 BRIEF - read first.txt', brief());
     out.file('01 PROCEDURE - how to build the report.md', PROCEDURE);
     out.file('report-start.json', JSON.stringify(R, null, 2));
-    Promise.all([fetchText('build-report.js'), fetchText('lib/jszip.min.js'), fetchBin('templates/single-building.dotx'), fetchBin('templates/multiple-buildings.dotx'),
+    Promise.all([fetchText('build-report.js'), fetchText('lib/jszip.min.js'), tplBytes('single'), tplBytes('multi'),
       allPhotos(function (a, b) { msg.textContent = 'Preparing photos ... ' + a + ' of ' + b; })]).then(function (r) {
       out.file('tools/build-report.js', r[0]); out.file('tools/lib/jszip.min.js', r[1]);
       out.file('tools/templates/single-building.dotx', r[2]); out.file('tools/templates/multiple-buildings.dotx', r[3]);

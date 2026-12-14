@@ -17,7 +17,7 @@ Drop the last report made with this page into **Last report**. The page reads th
 
 - `index.html`, `app.js` – the page.
 - `build-report.js` – fills the template from report data. Runs in the browser and in Node: `node build-report.js report.json "Field Report 01.docx"`.
-- `templates/` – the office templates (Single building, Multiple buildings). They are the source of truth for every style; the script only clones their paragraphs, rows and cells. To change the look, edit a template and replace the file here.
+- `templates/` – the office templates (Single building, Multiple buildings). They are the source of truth for every style; the script only clones their paragraphs, rows and cells. To change the look, edit a template, replace the file here, then run `node make-templates.js` to rebuild `templates.js` (the copy the page reads).
 - `lib/jszip.min.js` – JSZip 3.10.1 (MIT).
 
 ## Report rules built in
