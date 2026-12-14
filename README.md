@@ -1,18 +1,25 @@
-# Field Report Prompt Builder
+# FRPB – Field Report Builder
 
-A single-file, offline web page that builds a ready-to-paste prompt for Claude to write a construction field report.
+A web page that turns a site visit into a Union field report in the office template. Host it with GitHub Pages, or serve the folder and open `index.html`. Nothing is uploaded anywhere; projects and drafts are saved in your browser.
 
-- Open `index.html` in Chrome, or host it with GitHub Pages.
-- Pick the job, enter the date, weather, attendees and notes, load the photo zip, and optionally dictate notes per photo or for the whole notes box.
-- Press **Copy brief**, paste it into Claude, and attach the photo zip and the previous report.
-- **Move session** copies everything you entered so you can paste it into another browser. Photos are not included.
+## Two ways to use it
 
-## Make it yours
+The **Use AI** switch at the top picks the mode.
 
-The page starts blank. Pick **+ Add new project** in the Project dropdown and enter the project name, project code or number, and a short airport-style code (used in photo names). Projects, rosters and last report numbers are remembered in your browser, and the next report number is suggested from the last one you copied.
+- **AI off.** Fill in the project, people, headings, open action items and photos, then press **Export Word file**. The page builds the report itself from the office template: header, Present at Site, your headings with one empty bullet each, the open action items table and the photo pages. You write the notes in Word.
+- **AI on.** Add your notes and talk through the photos, then press **Prepare package (zip)** and attach the zip in a Claude chat. Claude asks its questions (including which open action items were closed, and when), shows you the report lines to approve, then writes `report.json` and runs the included script to build the Word file. Claude never edits the Word file by hand, so the format is the same either way.
 
-Drop the **Precedent file** (the previous report Claude should copy). If it is a Word report from this house format, the page reads the project name, airport code, last report number and the attendee list straight from it, in your browser, so a new project is nearly filled in for you. Nothing is uploaded anywhere.
+## The next report
 
-Drop the photo zip and the precedent file in, add your notes (type or dictate), and press **Prepare package (zip)**. You get one zip with the brief, the precedent file and the renamed photos. Drop it into Claude and answer its follow-up questions. Your photo notes count as report notes: Claude turns them into report lines with your written notes, sends you the full list to cut, and only builds once you reply. The standing rules include a Writing the observations section with before-and-after examples.
+Drop the last report made with this page into **Last report**. The page reads the project, the people and the report number from it, and brings forward every open action item (unticked ones from its table, plus the action items it raised).
 
-Open **Settings** to set the firm name (default UNION) and edit the standing rules sent with every prompt.
+## Files
+
+- `index.html`, `app.js` – the page.
+- `build-report.js` – fills the template from report data. Runs in the browser and in Node: `node build-report.js report.json "Field Report 01.docx"`.
+- `templates/` – the office templates (Single building, Multiple buildings). They are the source of truth for every style; the script only clones their paragraphs, rows and cells. To change the look, edit a template and replace the file here.
+- `lib/jszip.min.js` – JSZip 3.10.1 (MIT).
+
+## Report rules built in
+
+Photos are captioned Photo (1), Photo (2)…; an omitted photo keeps its number and is marked Omitted. Ranges read "Refer to Photos (2-4, 6, 9)." Action items are bold italic. Headings with no items are left out. Every photo page starts on a new page with the orange line. Architect, Owner and Contractor always list their usual people (absent people unticked); Structural, MEPFP and Civil show only when someone from them was there. The AI rules (wording, photos, headings, action items) are under **AI rules** and can be edited.
