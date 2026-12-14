@@ -438,8 +438,8 @@
 
   // dictation: the Claude page's dictation capability when present, else the browser's speech recognition
   function setMic(on) {
-    listening = on; var b = $('wmic'), pm = on && target === 'photo'; b.textContent = pm ? 'Stop mic' : 'Start mic'; b.className = 'btn ' + (pm ? 'rec' : 'primary');
-    var nb = $('nmic'), nm = on && target === 'notes'; nb.textContent = nm ? 'Stop' : 'Dictate'; nb.className = 'btn ' + (nm ? 'rec' : 'primary'); if (!on && target === 'notes') $('nst').textContent = 'Mic is off.';
+    listening = on; var b = $('wmic'), pm = on && target === 'photo'; b.textContent = pm ? 'Stop mic' : 'Start mic'; b.className = 'btn' + (pm ? ' rec' : '');
+    var nb = $('nmic'), nm = on && target === 'notes'; nb.textContent = nm ? 'Stop' : 'Dictate'; nb.className = 'btn' + (nm ? ' rec' : ''); if (!on && target === 'notes') $('nst').textContent = 'Mic is off.';
     var l = $('wlive'); l.className = 'live' + (on ? ' on' : '');
     if (!on) { pend = null; lastW = []; consumed = 0; l.textContent = 'Mic is off.'; } else l.textContent = 'Listening...';
   }
