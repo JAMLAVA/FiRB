@@ -113,7 +113,7 @@
   var S = blank();
   function blank() {
     return { rv: RV, ai: true, projId: '', tpl: 'single', num: '', numAuto: true, date: '', time: '', weather: '', by: '', byi: '',
-      roster: [], present: {}, onlyPresent: false, heads: ['SITE'], buildings: [{ title: 'SITE', subs: [] }, { title: 'BUILDING 1', subs: [] }],
+      roster: [], present: {}, onlyPresent: false, heads: [{ title: 'SITE', items: [{ text: '', photos: '', action: '' }] }], buildings: [{ title: 'SITE', items: [{ text: '', photos: '', action: '' }], subs: [], subItems: {} }, { title: 'BUILDING 1', items: [{ text: '', photos: '', action: '' }], subs: [], subItems: {} }],
       openItems: [], notes: '', wnotes: [], removed: [], prevName: '' };
   }
   function saveDraft() { ls('set', DKEY, JSON.stringify(S)); }
@@ -139,7 +139,7 @@
   function applyMode() {
     document.body.className = S.ai ? 'ai-on' : 'ai-off';
     $('useai').checked = S.ai;
-    $('modeline').textContent = S.ai ? 'AI on: makes a zip for Claude, which asks its questions and builds the Word file from your notes.' : 'AI off: exports a Word file with the header, people, headings and photos filled in. You write the notes.';
+    $('modeline').textContent = S.ai ? 'On: makes a report package for Claude, which asks its questions and builds the Word file from your notes.' : 'Off: write the lines under each heading here, and the page exports the Word file itself. Anything left empty gets a blank bullet to fill in in Word.';
     $('oihint').textContent = S.ai ? 'Claude will ask which of these were closed, and when.' : 'These go in the table unticked. Tick the ones that were closed in Word.';
     drawWalk();
   }
@@ -244,37 +244,67 @@
   $('aadd').onclick = addPerson;
   ['aname', 'ainit'].forEach(function (id) { $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } }); });
 
-  // ---------- headings (AI off) ----------
+  // ---------- observations (AI off) ----------
+  // Single: S.heads = [{title, items}]. Multiple: S.buildings = [{title, items, subs:[names], subItems:{name: items}}].
+  // An item is {text, photos, action}; photos is typed as "2-4, 6".
+  function newLine() { return { text: '', photos: '', action: '' }; }
+  function normHeads() {
+    S.heads = (S.heads || []).map(function (h) { return typeof h === 'string' ? { title: h, items: [newLine()] } : h; });
+    S.buildings = (S.buildings || []).map(function (b) { b.items = b.items || [newLine()]; b.subs = b.subs || []; b.subItems = b.subItems || {}; b.subs.forEach(function (n) { if (!b.subItems[n]) b.subItems[n] = [newLine()]; }); return b; });
+  }
+  function fitTa(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+  function linesEl(items, label) {
+    var wrap = el('div', { class: 'lines' });
+    items.forEach(function (it, i) {
+      var ta = el('textarea', { class: 'note', rows: '1', placeholder: 'Note', 'aria-label': label + ' note ' + (i + 1) }); ta.value = it.text || '';
+      ta.oninput = function () { it.text = ta.value; fitTa(ta); changed(); };
+      var ph = el('input', { type: 'text', placeholder: 'Photos, e.g. 2-4, 6', 'aria-label': label + ' photos ' + (i + 1) }); ph.value = it.photos || '';
+      ph.oninput = function () { it.photos = ph.value; changed(); };
+      var ac = el('input', { type: 'text', class: 'act', placeholder: 'Action item (optional)', 'aria-label': label + ' action item ' + (i + 1) }); ac.value = it.action || '';
+      ac.oninput = function () { it.action = ac.value; changed(); };
+      var x = el('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Remove line ' + (i + 1) + ' of ' + label, onclick: function () { items.splice(i, 1); drawHeads(); changed(); } });
+      wrap.appendChild(el('div', { class: 'line' }, [ta, el('div', { class: 'line2' }, [ph, ac, x])]));
+    });
+    wrap.appendChild(el('button', { class: 'btn addline', type: 'button', text: '+ Add a line', onclick: function () { items.push(newLine()); drawHeads(); changed(); } }));
+    return wrap;
+  }
   function drawHeads() {
+    normHeads();
     var sug = $('hsug'); sug.textContent = '';
+    var titles = S.heads.map(function (h) { return h.title; });
     SINGLE_SUG.forEach(function (h) {
-      if (S.heads.indexOf(h) >= 0) return;
-      sug.appendChild(el('button', { class: 'chip toggle sug', type: 'button', text: '+ ' + h, onclick: function () { S.heads.push(h); drawHeads(); changed(); } }));
+      if (titles.indexOf(h) >= 0) return;
+      sug.appendChild(el('button', { class: 'chip toggle sug', type: 'button', text: '+ ' + h, onclick: function () { S.heads.push({ title: h, items: [newLine()] }); drawHeads(); changed(); } }));
     });
     var list = $('hlist'); list.textContent = '';
     S.heads.forEach(function (h, i) {
-      var up = el('button', { class: 'x', type: 'button', text: '↑', 'aria-label': 'Move ' + h + ' up', onclick: function () { if (i) { S.heads.splice(i - 1, 0, S.heads.splice(i, 1)[0]); drawHeads(); changed(); } } });
-      var x = el('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Remove ' + h, onclick: function () { S.heads.splice(i, 1); drawHeads(); changed(); } });
-      list.appendChild(el('div', { class: 'li' }, [el('strong', { text: h }), el('div', { class: 'acts' }, [up, x])]));
+      var up = el('button', { class: 'x', type: 'button', text: '↑', 'aria-label': 'Move ' + h.title + ' up', onclick: function () { if (i) { S.heads.splice(i - 1, 0, S.heads.splice(i, 1)[0]); drawHeads(); changed(); } } });
+      var x = el('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Remove ' + h.title, onclick: function () { S.heads.splice(i, 1); drawHeads(); changed(); } });
+      list.appendChild(el('div', { class: 'bld' }, [el('div', { class: 'head' }, [el('strong', { class: 'htitle', text: h.title }), el('span', { class: 'grow' }), up, x]), linesEl(h.items, h.title)]));
     });
     var bl = $('blist'); bl.textContent = '';
     S.buildings.forEach(function (b, i) {
       var t = el('input', { type: 'text', value: b.title, 'aria-label': 'Building name' });
-      t.onchange = function () { b.title = t.value.trim().toUpperCase() || b.title; t.value = b.title; changed(); };
+      t.onchange = function () { b.title = t.value.trim().toUpperCase() || b.title; t.value = b.title; drawHeads(); changed(); };
       var x = el('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Remove ' + b.title, onclick: function () { S.buildings.splice(i, 1); drawHeads(); changed(); } });
-      var isSite = b.title === 'SITE';
-      var chips = el('div', { class: 'chips' });
-      if (isSite) chips.appendChild(el('p', { class: 'hint', style: 'margin:0', text: 'Bullets go straight under SITE.' }));
-      if (!isSite) SUBS.forEach(function (s) {
-        var on = b.subs.indexOf(s) >= 0;
-        chips.appendChild(el('button', { class: 'chip toggle' + (on ? ' on' : ''), type: 'button', text: s, 'aria-pressed': String(on), onclick: function () { if (on) b.subs.splice(b.subs.indexOf(s), 1); else b.subs.push(s); b.subs.sort(function (a, c) { return SUBS.indexOf(a) - SUBS.indexOf(c); }); drawHeads(); changed(); } }));
-      });
-      bl.appendChild(el('div', { class: 'bld' }, [el('div', { class: 'head' }, [t, x]), chips]));
+      var isSite = b.title === 'SITE', kids = [el('div', { class: 'head' }, [t, x])];
+      if (!isSite) {
+        var chips = el('div', { class: 'chips' });
+        SUBS.forEach(function (s) {
+          var on = b.subs.indexOf(s) >= 0;
+          chips.appendChild(el('button', { class: 'chip toggle' + (on ? ' on' : ''), type: 'button', text: s, 'aria-pressed': String(on), onclick: function () { if (on) b.subs.splice(b.subs.indexOf(s), 1); else { b.subs.push(s); if (!b.subItems[s]) b.subItems[s] = [newLine()]; } b.subs.sort(function (a, c) { return SUBS.indexOf(a) - SUBS.indexOf(c); }); drawHeads(); changed(); } }));
+        });
+        kids.push(el('div', { class: 'sublabel', text: 'Subheadings' }), chips);
+        kids.push(el('div', { class: 'sublabel', text: b.subs.length ? 'General (straight under ' + b.title + ', optional)' : 'Lines' }), linesEl(b.items, b.title));
+        b.subs.forEach(function (s) { kids.push(el('div', { class: 'subhead', text: s }), linesEl(b.subItems[s], b.title + ' ' + s)); });
+      } else kids.push(linesEl(b.items, 'SITE'));
+      bl.appendChild(el('div', { class: 'bld' }, kids));
     });
+    [].forEach.call(document.querySelectorAll('#hsingle textarea.note, #hmulti textarea.note'), fitTa);
   }
-  function addHead() { var v = $('hnew').value.trim().toUpperCase(); if (!v) return; if (S.heads.indexOf(v) < 0) S.heads.push(v); $('hnew').value = ''; drawHeads(); changed(); }
+  function addHead() { var v = $('hnew').value.trim().toUpperCase(); if (!v) return; if (!S.heads.some(function (h) { return h.title === v; })) S.heads.push({ title: v, items: [newLine()] }); $('hnew').value = ''; drawHeads(); changed(); }
   $('hadd').onclick = addHead; $('hnew').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addHead(); } });
-  function addBld() { var v = $('bnew').value.trim().toUpperCase(); if (!v) v = 'BUILDING ' + (S.buildings.filter(function (b) { return b.title !== 'SITE'; }).length + 1); S.buildings.push({ title: v, subs: [] }); $('bnew').value = ''; drawHeads(); changed(); }
+  function addBld() { var v = $('bnew').value.trim().toUpperCase(); if (!v) v = 'BUILDING ' + (S.buildings.filter(function (b) { return b.title !== 'SITE'; }).length + 1); S.buildings.push({ title: v, items: [newLine()], subs: [], subItems: {} }); $('bnew').value = ''; drawHeads(); changed(); }
   $('badd').onclick = addBld; $('bnew').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addBld(); } });
 
   // ---------- open action items ----------
@@ -291,8 +321,7 @@
     fitAll();
   }
   // Action item boxes grow to fit their text: no scroll bars.
-  function fitTa(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
-  function fitAll() { [].forEach.call($('oilist').querySelectorAll('textarea'), fitTa); }
+  function fitAll() { [].forEach.call(document.querySelectorAll('#oilist textarea, textarea.note'), fitTa); }
   window.addEventListener('resize', function () { clearTimeout(fitAll.t); fitAll.t = setTimeout(fitAll, 100); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitAll(); });
   // "Note. FIRM to do X." -> note + action (the action starts at the last sentence that reads "... to ...")
@@ -517,12 +546,25 @@
       photos: included().map(function (_, k) { return { n: k + 1, file: 'photos/' + photoName(k + 1) }; })
     };
   }
-  function blankSections() {
-    var e = function () { return [{ text: '' }]; };
-    if (S.tpl === 'single') return S.heads.map(function (h) { return { title: h, items: e() }; });
-    var out = [];
-    S.buildings.forEach(function (b) { out.push({ title: b.title, items: b.subs.length ? [] : e(), subsections: b.subs.map(function (s) { return { title: s, items: e() }; }) }); });
+  function parsePhotos(t) {
+    var out = []; String(t || '').split(/[,;\s]+/).forEach(function (p) { var m = p.match(/^(\d+)(?:-(\d+))?$/); if (!m) return; var a = +m[1], b = m[2] ? +m[2] : a; for (var n = Math.min(a, b); n <= Math.max(a, b) && n - a < 200; n++) out.push(n); });
     return out;
+  }
+  // Lines typed on the page become report items; a heading with no typed lines gets one empty bullet.
+  function formItems(items) {
+    var out = (items || []).filter(function (it) { return (it.text || '').trim() || (it.action || '').trim() || (it.photos || '').trim(); }).map(function (it) {
+      var o = { text: (it.text || '').trim() }, ph = parsePhotos(it.photos); if (ph.length) o.photos = ph; if ((it.action || '').trim()) o.action = it.action.trim(); return o;
+    });
+    return out;
+  }
+  function formSections() {
+    normHeads();
+    var e = function (items) { var f = formItems(items); return f.length ? f : [{ text: '' }]; };
+    if (S.tpl === 'single') return S.heads.map(function (h) { return { title: h.title, items: e(h.items) }; });
+    return S.buildings.map(function (b) {
+      if (b.title === 'SITE' || !b.subs.length) return { title: b.title, items: e(b.items) };
+      return { title: b.title, items: formItems(b.items), subsections: b.subs.map(function (s) { return { title: s, items: e(b.subItems[s]) }; }) };
+    });
   }
   function missing() {
     var m = [], p = proj();
@@ -609,7 +651,7 @@
     var msg = $('xmsg'), w = $('xwarn'); w.textContent = ''; msg.style.color = '';
     var m = missing(); if (m.length) { msg.style.color = 'var(--warn)'; msg.textContent = 'Still needed: ' + m.join(', ') + '.'; return; }
     $('export').disabled = true; msg.textContent = 'Preparing photos ...';
-    var R = baseReport(); R.sections = blankSections();
+    var R = baseReport(); R.sections = formSections();
     Promise.all([tplBytes(S.tpl), allPhotos(function (a, b) { msg.textContent = 'Preparing photos ... ' + a + ' of ' + b; })]).then(function (r) {
       msg.textContent = 'Building the Word file ...';
       return FRPBuild.build(R, r[0], r[1], JSZip);

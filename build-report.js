@@ -55,8 +55,9 @@
     var m = pp.match(/^<w:pPr>(<w:pStyle [^>]*\/>)?/);
     return m[0] + xml + pp.slice(m[0].length);
   }
+  function openP(p) { return /\/>$/.test(p.match(/^<w:p\b[^>]*>/)[0]) ? p.replace(/\/>$/, '></w:p>') : p; }
   function setPPr(p, newPPr) { var old = pPr(p); return old ? p.replace(old, newPPr) : p.replace(/^(<w:p\b[^>]*>)/, '$1' + newPPr); }
-  function emptyPara(p) { var o = p.match(/^<w:p\b[^>]*>/)[0]; return o + pPr(p) + '</w:p>'; }
+  function emptyPara(p) { var o = p.match(/^<w:p\b[^>]*>/)[0].replace(/\/>$/, '>'); return o + pPr(p) + '</w:p>'; }
 
   // ---------- text helpers ----------
   function two(n) { n = String(n == null ? '' : n).trim(); return /^\d$/.test(n) ? '0' + n : n; }
@@ -132,7 +133,7 @@
     T.oiGrid = irows.filter(function (r) { return r.tag === 'tblGrid'; })[0].xml;
     var itr = irows.filter(function (r) { return r.tag === 'tr'; });
     T.oiHeaderRow = itr[0].xml;
-    T.oiItemRow = itr[1].xml;
+    T.oiItemRow = itr[1].xml.replace(/<w:p\b[^>]*\/>/g, function (m) { return m.replace(/\/>$/, '></w:p>'); });
     T.endRow = itr[itr.length - 1].xml;
 
     // present at site pieces
@@ -212,7 +213,7 @@
 
   function bulletXml(T, item) {
     var note = sentence(item.text), ref = photoRef(item.photos), act = sentence(item.action);
-    var p = T.bulletP, open = p.match(/^<w:p\b[^>]*>/)[0];
+    var p = T.bulletP, open = p.match(/^<w:p\b[^>]*>/)[0].replace(/\/>$/, '>');
     var pp = addToPPr(pPr(p), '<w:keepLines/>');
     var noteText = [note, ref].filter(Boolean).join(' ');
     var body = (noteText ? run(T.noteRPr, noteText + (act ? ' ' : '')) : '') + (act ? run(T.actRPr, act) : '');
@@ -221,7 +222,7 @@
   function headXml(T, title, sub) {
     var p = sub ? T.subHeadP : T.secHeadP;
     if (!p) p = T.secHeadP;
-    var open = p.match(/^<w:p\b[^>]*>/)[0];
+    var open = p.match(/^<w:p\b[^>]*>/)[0].replace(/\/>$/, '>');
     var pp = addToPPr(pPr(p), '<w:keepNext/>');
     return open + pp + run(firstRunPr(p), title) + '</w:p>';
   }
@@ -247,7 +248,7 @@
     var items = R.openItems || [];
     var rowsXml = items.map(function (it) {
       var cs = cells(T.oiItemRow), c0 = cs[0], c1 = cs[1];
-      var p0 = paras(c0)[0], open = p0.match(/^<w:p\b[^>]*>/)[0];
+      var p0 = paras(c0)[0], open = p0.match(/^<w:p\b[^>]*>/)[0].replace(/\/>$/, '>');
       var note = sentence(it.text), act = sentence(it.action), closed = it.closedNote ? sentence(it.closedNote) : '';
       var body = (note ? run(T.noteRPr, note + (act || closed ? ' ' : '')) : '') + (act ? run(T.actRPr, act + (closed ? ' ' : '')) : '') + (closed ? run(T.noteRPr, closed) : '');
       var np = open + pPr(p0) + body + '</w:p>';
@@ -263,7 +264,7 @@
   function buildPhotos(T, R, media) {
     var photos = (R.photos || []).slice().sort(function (a, b) { return a.n - b.n; });
     if (!photos.length) return '';
-    var head = T.blocks[T.iPhotosH].xml, open = head.match(/^<w:p\b[^>]*>/)[0];
+    var head = T.blocks[T.iPhotosH].xml, open = head.match(/^<w:p\b[^>]*>/)[0].replace(/\/>$/, '>');
     var hpp = addToPPr(pPr(head), '<w:pageBreakBefore/>');
     var hrun = firstRunPr(head);
     var NOB = '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>';
