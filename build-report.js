@@ -394,8 +394,9 @@
   /** Read a report this tool made: project data, still-open items from its table, and the action items it raised. */
   function readPrevious(docxData, JSZip) {
     return JSZip.loadAsync(docxData).then(function (zip) {
-      return Promise.all([zip.file('word/document.xml').async('string'), zip.file('word/settings.xml') ? zip.file('word/settings.xml').async('string') : '']).then(function (p) {
-        var doc = p[0], settings = p[1], info = { data: null, openItems: [], newActions: [] };
+      var footers = Object.keys(zip.files).filter(function (n) { return /^word\/footer\d*\.xml$/.test(n); });
+      return Promise.all([zip.file('word/document.xml').async('string'), zip.file('word/settings.xml') ? zip.file('word/settings.xml').async('string') : ''].concat(footers.map(function (n) { return zip.file(n).async('string'); }))).then(function (p) {
+        var doc = p[0], settings = p[1], info = { data: null, legacy: null, openItems: [], newActions: [] };
         var m = settings.match(/<w:docVar w:name="FRPB" w:val="([^"]*)"\/>/);
         if (m) { try { info.data = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')); } catch (e) { } }
         var b = doc.indexOf('<w:body>') + 8, blocks = children(doc.slice(b, doc.lastIndexOf('</w:body>')), ['p', 'tbl', 'sectPr']);
@@ -417,9 +418,66 @@
             });
           }
         });
+        if (!info.data) info.legacy = readLegacy(blocks, p.slice(2).map(textOf).join(' '));
         return info;
       });
     });
+  }
+
+  // Older reports (made before this page): project line, report number, companies and Present at Site,
+  // read from the header table, the checkbox table and the footer.
+  function roleOf(label) {
+    var l = label.toUpperCase();
+    if (/ARCHITECT/.test(l)) return 'UNS';
+    if (/OWNER/.test(l)) return 'OWN';
+    if (/STRUCT/.test(l)) return 'STR';
+    if (/MEP|MECH|ELEC|PLUMB|FIRE/.test(l)) return 'MEP';
+    if (/CIVIL/.test(l)) return 'CIV';
+    return 'GC';
+  }
+  function readLegacy(blocks, footerText) {
+    var L = { project: { code: '', name: '', number: '', address: '' }, reportNo: '', companies: {}, roster: [], template: 'single' };
+    blocks.forEach(function (bl) {
+      if (bl.tag !== 'tbl') return;
+      var trs = rows(bl.xml).filter(function (r) { return r.tag === 'tr'; });
+      var t = textOf(bl.xml);
+      if (/REPORT NO/i.test(t) && /PROJECT/i.test(t)) {
+        trs.forEach(function (r) {
+          var cs = cells(r.xml).map(function (c) { return textOf(c).trim(); });
+          for (var i = 0; i + 1 < cs.length; i++) {
+            var k = cs[i].toUpperCase(), v = cs[i + 1];
+            if (k === 'PROJECT' && v) { var m = v.split('|'); if (m.length > 1) { L.project.code = m[0].trim(); L.project.name = m.slice(1).join('|').trim(); } else L.project.name = v; }
+            if (/^REPORT NO/.test(k) && v) L.reportNo = v.replace(/\D/g, '');
+            if (k === 'ADDRESS' && v) L.project.address = v;
+          }
+        });
+      } else if (/[☐☒]/.test(t)) {
+        var labels = [];
+        trs.forEach(function (r) {
+          cells(r.xml).forEach(function (c, ci) {
+            var ps = paras(c).map(function (p) { return { text: textOf(p).trim(), on: /w14:checked w14:val="1"/.test(p) || /☒/.test(textOf(p)) }; });
+            var boxes = ps.filter(function (x) { return /^[☐☒]/.test(x.text); });
+            if (!boxes.length) {
+              var lab = ps.map(function (x) { return x.text; }).join(' ').trim();
+              if (lab) {
+                labels[ci] = lab;
+                var cm = lab.match(/[–-]\s*(.+?)\s*\(([A-Z]{2,4})\)\s*$/), role = roleOf(lab);
+                if (cm && !/^NAME$/i.test(cm[1]) && role !== 'UNS') L.companies[role] = cm[1];
+              }
+              return;
+            }
+            boxes.forEach(function (x) {
+              var m = x.text.replace(/^[☐☒]\s*/, '').match(/^(.*?)\s*(?:\(([A-Za-z]{1,4})\))?\s*$/), name = m ? m[1].trim() : '';
+              if (!name || /^First Last$/i.test(name)) return;
+              L.roster.push({ name: name, initials: m[2] ? m[2].toUpperCase() : '', role: roleOf(labels[ci] || ''), present: x.on });
+            });
+          });
+        });
+      }
+    });
+    var fm = (footerText || '').match(/Project\s*#\s*([A-Za-z0-9-]+?)(?=Page\b|\s|$)/);
+    if (fm) L.project.number = fm[1];
+    return (L.project.name || L.roster.length) ? L : null;
   }
 
   var api = { build: build, readPrevious: readPrevious, photoRef: photoRef, imageSize: imageSize, version: VERSION };

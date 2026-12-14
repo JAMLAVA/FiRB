@@ -11,7 +11,7 @@ The **Use AI** switch at the top picks the mode.
 
 ## The next report
 
-Drop the last report made with this page into **Last report**. The page reads the project, the people and the report number from it, and brings forward every open action item (unticked ones from its table, plus the action items it raised).
+Drop the last report into **Last report**. The page reads the project, the people and the report number from it, and brings forward every open action item (unticked ones from its table, plus the bold italic action items it raised). Older reports made before this page work too: the page reads their project line, report number, footer project number and Present at Site list. Check each person's role afterwards, since older reports group consultants with the contractor.
 
 ## Files
 

@@ -222,8 +222,11 @@
         nm.onchange = function () { var old = a.name; a.name = nm.value.trim() || old; if (old !== a.name) { S.present[a.name] = S.present[old]; delete S.present[old]; } syncRoster(); changed(); };
         var ini = el('input', { type: 'text', value: a.initials || '', 'aria-label': 'Initials', maxlength: '4' });
         ini.onchange = function () { a.initials = ini.value.trim().toUpperCase(); syncRoster(); changed(); };
+        var rs = el('select', { 'aria-label': 'Role of ' + a.name });
+        ROLES.forEach(function (o) { var op = el('option', { value: o[0], text: o[1] }); if (o[0] === a.role) op.selected = true; rs.appendChild(op); });
+        rs.onchange = function () { a.role = rs.value; syncRoster(); drawRoster(); changed(); };
         var x = el('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Remove ' + a.name, onclick: function () { S.roster = S.roster.filter(function (b) { return b !== a; }); delete S.present[a.name]; syncRoster(); drawRoster(); changed(); } });
-        g.appendChild(el('div', { class: 'person' }, [cb, nm, ini, x]));
+        g.appendChild(el('div', { class: 'person' }, [cb, nm, ini, rs, x]));
       });
       box.appendChild(g);
     });
@@ -305,7 +308,7 @@
   function readPrev(f) {
     var st = $('previnfo'); st.className = 'status'; st.textContent = 'Reading ' + f.name + ' ...';
     FRPBuild.readPrevious(f, JSZip).then(function (info) {
-      var d = info.data, msg = [];
+      var d = info.data || info.legacy, msg = [];
       if (d && d.project && d.project.name) {
         var p = PROJECTS.filter(function (x) { return x.code === d.project.code && x.name === d.project.name; })[0];
         if (!p) { p = { id: 'p' + Date.now(), roster: [], lastPresent: [] }; PROJECTS.push(p); msg.push('new project added'); }
@@ -315,8 +318,10 @@
         (d.roster || []).forEach(function (r) { if (!p.roster.some(function (x) { return x.name === r.name; })) p.roster.push(r); });
         var n = parseInt(d.reportNo, 10) || 0; if (n > (p.last || 0)) p.last = n;
         saveProjects(); S.projId = p.id; selectProject(p.id);
-        msg.unshift(p.code + ' | ' + p.name + ', report ' + two(d.reportNo));
-      } else msg.push('this report was not made with this page, so only its action items were read');
+        msg.unshift((p.code ? p.code + ' | ' : '') + p.name + ', report ' + two(d.reportNo));
+        msg.push((d.roster || []).length + ' people read');
+        if (!info.data) msg.push('older report: check each person\'s role, and the project code and number under Edit project details');
+      } else msg.push('no project details found, so only its action items were read');
       var seen = {}; S.openItems = [];
       info.openItems.concat(info.newActions).forEach(function (it) { var k = itemText(it).toLowerCase(); if (!k || seen[k]) return; seen[k] = 1; S.openItems.push({ text: it.text, action: it.action }); });
       msg.push(S.openItems.length + ' open action item' + (S.openItems.length === 1 ? '' : 's') + ' brought forward');
