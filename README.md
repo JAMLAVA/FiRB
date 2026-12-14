@@ -1,4 +1,4 @@
-# FRPB – Field Report Builder
+# FiRB – Field Report Builder
 
 A web page that turns a site visit into a Union field report in the office template. Host it with GitHub Pages, or serve the folder and open `index.html`. Nothing is uploaded anywhere; projects and drafts are saved in your browser.
 
