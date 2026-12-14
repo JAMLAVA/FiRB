@@ -283,12 +283,18 @@
     var list = $('oilist'); list.textContent = '';
     S.openItems.forEach(function (it, i) {
       var ta = el('textarea', { 'aria-label': 'Open action item ' + (i + 1) }); ta.value = itemText(it);
-      ta.oninput = function () { S.openItems[i] = splitAction(ta.value); changed(); };
+      ta.oninput = function () { S.openItems[i] = splitAction(ta.value); fitTa(ta); changed(); };
       var x = el('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Remove item ' + (i + 1), onclick: function () { S.openItems.splice(i, 1); drawOI(); changed(); } });
       list.appendChild(el('div', { class: 'li' }, [el('div', {}, [el('div', { class: 'sublabel', style: 'margin:0 0 4px', text: 'O' + (i + 1) }), ta]), el('div', { class: 'acts' }, [x])]));
     });
     if (!S.openItems.length) list.appendChild(el('p', { class: 'hint', text: 'None. Drop in the last report to bring its open items forward.' }));
+    fitAll();
   }
+  // Action item boxes grow to fit their text: no scroll bars.
+  function fitTa(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+  function fitAll() { [].forEach.call($('oilist').querySelectorAll('textarea'), fitTa); }
+  window.addEventListener('resize', function () { clearTimeout(fitAll.t); fitAll.t = setTimeout(fitAll, 100); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitAll(); });
   // "Note. FIRM to do X." -> note + action (the action starts at the last sentence that reads "... to ...")
   function splitAction(t) {
     t = t.trim(); var parts = t.match(/[^.!?]+[.!?]*/g) || [t];
