@@ -4,7 +4,7 @@ A web page that turns a site visit into a Union field report in the office templ
 
 ## Two ways to use it
 
-The **Use AI** switch at the top picks the mode.
+The **Utilize AI?** switch at the top of the right column picks the mode.
 
 - **AI off.** Fill in the project, people, open action items and photos, pick the headings and type the lines under each (photo numbers and action items optional), then press **Export Word file**. The page builds the report itself from the office template; done fully, that is the finished report. A heading with no lines gets one empty bullet to fill in in Word.
 - **AI on.** Add your notes and talk through the photos, then press **Prepare package (zip)** and attach the zip in a Claude chat. Claude asks its questions (including which open action items were closed, and when), shows you the report lines to approve, then writes `report.json` and runs the included script to build the Word file. Claude never edits the Word file by hand, so the format is the same either way.
