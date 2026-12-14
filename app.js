@@ -102,7 +102,7 @@
     '- photos: the photo numbers this line calls out. Every photo must appear in at least one line.',
     '- action: the action item only. The script makes it bold italic.',
     '- If, after the report is built, I ask to leave a photo out: do not renumber. Set "omitted": true on that photo in report.json, take it out of the lines that call it out, and run the script again. Its cell then reads "Photo (4) – Omitted".',
-    '- openItems: keep every item. For each one I say was closed, set "closed": true and "closedNote": "Closed MM/DD/YYYY". Leave the rest open. New action items from this visit go in the observations, not in this table.'
+    '- openItems: keep every item. Items already marked closed in report-start.json stay closed. For each other one I say was closed, set "closed": true and "closedNote": "Closed MM/DD/YYYY". Leave the rest open. New action items from this visit go in the observations, not in this table.'
   ].join('\n');
 
   // ---------- storage ----------
@@ -140,7 +140,7 @@
     document.body.className = S.ai ? 'ai-on' : 'ai-off';
     $('useai').checked = S.ai;
     $('modeline').textContent = S.ai ? 'On: makes a report package for Claude, which asks its questions and builds the Word file from your notes.' : 'Off: write the lines under each heading here, and the page exports the Word file itself. Anything left empty gets a blank bullet to fill in in Word.';
-    $('oihint').textContent = S.ai ? 'Claude will ask which of these were closed, and when.' : 'These go in the table unticked. Tick the ones that were closed in Word.';
+    $('oihint').textContent = 'Tick Closed and set the date for any that were closed; the report ticks their Completed box and adds the date.' + (S.ai ? ' Claude asks about the rest.' : ' The rest go in unticked.');
     drawWalk();
   }
   $('useai').onchange = function () { S.ai = $('useai').checked; applyMode(); changed(); };
@@ -313,9 +313,16 @@
     var list = $('oilist'); list.textContent = '';
     S.openItems.forEach(function (it, i) {
       var ta = el('textarea', { 'aria-label': 'Open action item ' + (i + 1) }); ta.value = itemText(it);
-      ta.oninput = function () { S.openItems[i] = splitAction(ta.value); fitTa(ta); changed(); };
+      ta.oninput = function () { var sp = splitAction(ta.value); it.text = sp.text; it.action = sp.action; fitTa(ta); changed(); };
       var x = el('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Remove item ' + (i + 1), onclick: function () { S.openItems.splice(i, 1); drawOI(); changed(); } });
-      list.appendChild(el('div', { class: 'li' }, [el('div', {}, [el('div', { class: 'sublabel', style: 'margin:0 0 4px', text: 'O' + (i + 1) }), ta]), el('div', { class: 'acts' }, [x])]));
+      // Closed + date closed: ticks the Completed box in the report and adds "Closed MM/DD/YYYY".
+      var cb = el('input', { type: 'checkbox', 'aria-label': 'Item ' + (i + 1) + ' closed' }); cb.checked = !!it.closed;
+      var dt = el('input', { type: 'date', 'aria-label': 'Date item ' + (i + 1) + ' was closed' }); dt.value = it.closedDate || ''; dt.disabled = !it.closed;
+      cb.onchange = function () { it.closed = cb.checked; if (it.closed && !it.closedDate) it.closedDate = S.date || new Date().toISOString().slice(0, 10); dt.value = it.closed ? it.closedDate : ''; dt.disabled = !it.closed; row.classList.toggle('closed', it.closed); changed(); };
+      dt.oninput = function () { it.closedDate = dt.value; changed(); };
+      var closeRow = el('div', { class: 'closerow' }, [el('label', { class: 'check' }, [cb, document.createTextNode('Closed')]), dt]);
+      var row = el('div', { class: 'li' + (it.closed ? ' closed' : '') }, [el('div', {}, [el('div', { class: 'sublabel', style: 'margin:0 0 4px', text: 'O' + (i + 1) }), ta, closeRow]), el('div', { class: 'acts' }, [x])]);
+      list.appendChild(row);
     });
     if (!S.openItems.length) list.appendChild(el('p', { class: 'hint', text: 'None. Drop in the last report to bring its open items forward.' }));
     fitAll();
@@ -542,7 +549,7 @@
       reportBy: { name: (S.by || '').trim(), initials: (S.byi || '').trim().toUpperCase() },
       companies: companies(), attendees: attendees(), onlyPresent: !!S.onlyPresent,
       sections: [],
-      openItems: S.openItems.filter(function (it) { return itemText(it).trim(); }).map(function (it) { return { text: it.text, action: it.action, closed: false }; }),
+      openItems: S.openItems.filter(function (it) { return itemText(it).trim(); }).map(function (it) { var o = { text: it.text, action: it.action, closed: !!it.closed }; if (it.closed) o.closedNote = 'Closed' + (it.closedDate ? ' ' + fmtDate(it.closedDate) : ''); return o; }),
       photos: included().map(function (_, k) { return { n: k + 1, file: 'photos/' + photoName(k + 1) }; })
     };
   }
@@ -594,8 +601,8 @@
     });
     if (!any) L.push('- [none listed]');
     L.push('');
-    L.push('Open action items from previous reports (ask me which were closed, and when):');
-    if (R.openItems.length) R.openItems.forEach(function (it, i) { L.push('O' + (i + 1) + '. ' + itemText(it)); }); else L.push('- none');
+    L.push('Open action items from previous reports (items marked closed are done; ask me whether each of the others was closed, and when):');
+    if (R.openItems.length) R.openItems.forEach(function (it, i) { L.push('O' + (i + 1) + '. ' + itemText(it) + (it.closed ? ' [' + it.closedNote + ']' : '')); }); else L.push('- none');
     L.push('');
     var inc = included(), n = inc.length;
     L.push('Photos: ' + (n ? n + ' photos in the "photos" folder, numbered Photo (1) to Photo (' + n + '). My photo notes use these numbers.' : 'none.'));
@@ -614,7 +621,7 @@
     [p ? (p.code + ' | ' + p.name + ', report ' + two(S.num || '?')) : 'No project chosen',
       (S.tpl === 'multi' ? 'Multiple buildings' : 'Single building') + ' template' + (S.ai ? '' : ', ' + heads + ' heading' + (heads === 1 ? '' : 's')),
       R.attendees.filter(function (a) { return a.present; }).length + ' people present',
-      R.openItems.length + ' open action item' + (R.openItems.length === 1 ? '' : 's'),
+      R.openItems.length + ' open action item' + (R.openItems.length === 1 ? '' : 's') + (R.openItems.some(function (o) { return o.closed; }) ? ' (' + R.openItems.filter(function (o) { return o.closed; }).length + ' closed)' : ''),
       included().length + ' photo' + (included().length === 1 ? '' : 's') + ((S.removed || []).length ? ' (' + S.removed.length + ' removed)' : ''),
       S.ai ? ((S.notes || '').trim() ? 'Notes added' : 'No notes yet') + ', ' + pnCount() + ' photo note' + (pnCount() === 1 ? '' : 's') : null
     ].forEach(function (t) { if (t) u.appendChild(el('li', { text: t })); });
