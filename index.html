@@ -92,7 +92,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:.8rem/1.55 var(--mo
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .thumb .n{position:absolute;left:4px;top:4px;background:var(--accent);color:var(--accent-fg);font:600 .72rem var(--mono);padding:1px 6px;border-radius:3px}
 .thumb.omit img{opacity:.25}
-.thumb.omit::after{content:"Omitted";position:absolute;inset:auto 0 26px 0;text-align:center;color:#fff;font-weight:700;font-size:.8rem}
+.thumb.omit::after{content:"Removed";position:absolute;inset:auto 0 26px 0;text-align:center;color:#fff;font-weight:700;font-size:.8rem}
 .thumb button{position:absolute;left:0;right:0;bottom:0;border:0;background:rgba(0,0,0,.6);color:#fff;font:600 .72rem system-ui;padding:4px;cursor:pointer}
 .warns{margin:8px 0 0;padding-left:18px;color:var(--warn);font-size:.85rem}
 .summary{font-size:.9rem;color:var(--fg);margin:0;padding-left:18px}
@@ -220,7 +220,7 @@ body.ai-on .noai-only{display:none!important}
     <h2>Photos</h2>
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose photos">
       <strong>Drop a photo zip or photos here, or click to choose</strong>
-      <span class="hint">Numbered in the order they come in. To leave one out later, mark it Omitted; the numbers do not change.</span>
+      <span class="hint">Numbered in the order they come in. Remove any you want left out of the report; the rest are renumbered in order.</span>
       <input type="file" id="pfiles" accept=".zip,application/zip,image/jpeg,image/png" multiple hidden>
     </div>
     <div class="status" id="zipstatus">No photos loaded.</div>
@@ -230,7 +230,7 @@ body.ai-on .noai-only{display:none!important}
       <div class="wbar">
         <button class="btn" id="wprev" type="button">&larr; Prev</button>
         <button class="btn" id="wnext" type="button">Next &rarr;</button>
-        <button class="btn" id="womit" type="button">Mark omitted</button>
+        <button class="btn" id="womit" type="button">Remove from report</button>
         <span class="grow"></span>
         <button class="btn primary" id="wmic" type="button">Start mic</button>
       </div>

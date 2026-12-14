@@ -19,7 +19,7 @@
     '',
     'PHOTOS',
     '- My dictated photo notes are part of my notes. Turn them into report lines alongside my written notes; where a photo note and a written note cover the same thing, merge them into one line.',
-    '- Every photo in the report must be called out at least once. General site-condition photos can be grouped on one line. Omitted photos are not called out.',
+    '- Every photo in the report must be called out at least once. General site-condition photos can be grouped on one line.',
     '- Never match a photo to a line, or add anything to the report, based on the picture alone. If you cannot tell where a photo belongs, ask me.',
     '',
     'WRITING THE OBSERVATIONS',
@@ -97,8 +97,9 @@
     '',
     'Rules for the fields:',
     '- text: the note only, in full sentences. No photo references and no action item in it. The script adds "Refer to Photos (2-4, 6)." after the note.',
-    '- photos: the photo numbers this line calls out. Every photo that is not omitted must appear in at least one line.',
+    '- photos: the photo numbers this line calls out. Every photo must appear in at least one line.',
     '- action: the action item only. The script makes it bold italic.',
+    '- If, after the report is built, I ask to leave a photo out: do not renumber. Set "omitted": true on that photo in report.json, take it out of the lines that call it out, and run the script again. Its cell then reads "Photo (4) – Omitted".',
     '- openItems: keep every item. For each one I say was closed, set "closed": true and "closedNote": "Closed MM/DD/YYYY". Leave the rest open. New action items from this visit go in the observations, not in this table.'
   ].join('\n');
 
@@ -111,7 +112,7 @@
   function blank() {
     return { rv: RV, ai: true, projId: '', tpl: 'single', num: '', numAuto: true, date: '', time: '', weather: '', by: '', byi: '',
       roster: [], present: {}, onlyPresent: false, heads: ['SITE'], site: true, buildings: [{ title: 'BUILDING 1', subs: [] }],
-      openItems: [], notes: '', wnotes: [], omitted: [], firm: 'UNION', rules: DEFAULT_RULES, prevName: '' };
+      openItems: [], notes: '', wnotes: [], removed: [], firm: 'UNION', rules: DEFAULT_RULES, prevName: '' };
   }
   function saveDraft() { ls('set', DKEY, JSON.stringify(S)); }
   (function () { var t = ls('get', DKEY); if (!t) return; try { var d = JSON.parse(t); if (d && d.rv === RV) { var b = blank(); Object.keys(b).forEach(function (k) { if (d[k] != null) S[k] = d[k]; }); } } catch (e) { } })();
@@ -354,7 +355,7 @@
       if (!list.length) { st.className = 'status bad'; st.textContent = 'No JPG or PNG photos found.'; return; }
       photos = list; prepCache = {}; wurls = {};
       if (!keepNotes || S.wnotes.length !== list.length) { S.wnotes = list.map(function (_, i) { return S.wnotes[i] || ''; }); }
-      S.omitted = S.omitted.filter(function (n) { return n <= list.length; });
+      S.removed = (S.removed || []).filter(function (n) { return n <= list.length; });
       st.className = 'status ok'; st.textContent = list.length + ' photos loaded.';
       wcur = 0; drawThumbs(); drawWalk(); changed();
     }).catch(function () { st.className = 'status bad'; st.textContent = 'Could not read those files.'; });
@@ -372,15 +373,19 @@
       }).then(function (jb) { return jb.arrayBuffer(); }).then(function (ab) { return new Uint8Array(ab); });
     });
   }
-  function isOmitted(n) { return S.omitted.indexOf(n) >= 0; }
-  function toggleOmit(n) { if (isOmitted(n)) S.omitted.splice(S.omitted.indexOf(n), 1); else S.omitted.push(n); S.omitted.sort(function (a, b) { return a - b; }); drawThumbs(); drawWalk(); changed(); }
+  // Removed photos (taken out before the report is written) are left out entirely; the rest are numbered in order.
+  // n here is the photo's position as loaded (1-based); reportNo(n) is its number in the report.
+  function isRemoved(n) { return (S.removed || []).indexOf(n) >= 0; }
+  function toggleRemove(n) { S.removed = S.removed || []; if (isRemoved(n)) S.removed.splice(S.removed.indexOf(n), 1); else S.removed.push(n); S.removed.sort(function (a, b) { return a - b; }); drawThumbs(); drawWalk(); changed(); }
+  function included() { var out = []; photos.forEach(function (_, i) { if (!isRemoved(i + 1)) out.push(i + 1); }); return out; }
+  function reportNo(n) { var k = included().indexOf(n); return k < 0 ? 0 : k + 1; }
   function drawThumbs() {
     var box = $('thumbs'); box.textContent = '';
     photos.forEach(function (ph, i) {
       var n = i + 1, img = el('img', { alt: 'Photo ' + n });
       wurl(i).then(function (u) { img.src = u; });
-      var b = el('button', { type: 'button', text: isOmitted(n) ? 'Restore' : 'Omit', onclick: function () { toggleOmit(n); } });
-      box.appendChild(el('div', { class: 'thumb' + (isOmitted(n) ? ' omit' : '') }, [img, el('span', { class: 'n', text: String(n) }), b]));
+      var b = el('button', { type: 'button', text: isRemoved(n) ? 'Put back' : 'Remove', 'aria-label': (isRemoved(n) ? 'Put back photo ' : 'Remove photo ') + (reportNo(n) || '') , onclick: function () { toggleRemove(n); } });
+      box.appendChild(el('div', { class: 'thumb' + (isRemoved(n) ? ' omit' : '') }, [img, isRemoved(n) ? null : el('span', { class: 'n', text: String(reportNo(n)) }), b]));
     });
   }
 
@@ -392,15 +397,15 @@
     $('walk').hidden = !photos.length;
     if (!photos.length) return;
     var s = $('wstrip'); s.textContent = '';
-    photos.forEach(function (_, i) { s.appendChild(el('button', { type: 'button', text: String(i + 1), onclick: function () { wgo(i); } })); });
+    photos.forEach(function (_, i) { s.appendChild(el('button', { type: 'button', text: isRemoved(i + 1) ? '×' : String(reportNo(i + 1)), 'aria-label': isRemoved(i + 1) ? 'Removed photo' : 'Photo ' + reportNo(i + 1), onclick: function () { wgo(i); } })); });
     wshow(Math.min(wcur, photos.length - 1));
   }
   function wshow(i) {
     if (i < 0 || i >= photos.length) return;
     if (listening && i !== wcur && lastW.length > consumed) { wappend(pend == null ? wcur : pend, lastW.slice(consumed).join(' ')); consumed = lastW.length; }
     if (listening && i !== wcur && lastW.length > 0) pend = i;
-    wcur = i; $('wbadge').textContent = String(i + 1) + (isOmitted(i + 1) ? ' · omitted' : ''); $('wcn').textContent = String(i + 1); $('wnote').value = S.wnotes[i] || '';
-    $('womit').textContent = isOmitted(i + 1) ? 'Restore photo' : 'Mark omitted';
+    wcur = i; $('wbadge').textContent = isRemoved(i + 1) ? 'Removed' : 'Photo (' + reportNo(i + 1) + ')'; $('wcn').textContent = isRemoved(i + 1) ? '(removed)' : String(reportNo(i + 1)); $('wnote').value = S.wnotes[i] || '';
+    $('womit').textContent = isRemoved(i + 1) ? 'Put back in report' : 'Remove from report';
     wurl(i).then(function (u) { if (wcur === i) $('wimg').src = u; });
     if (i + 1 < photos.length) wurl(i + 1);
     $('wprev').disabled = i === 0; $('wnext').disabled = i === photos.length - 1; wstrip();
@@ -418,7 +423,7 @@
   }
   $('wprev').onclick = function () { wgo(wcur - 1); };
   $('wnext').onclick = function () { wgo(wcur + 1); };
-  $('womit').onclick = function () { toggleOmit(wcur + 1); };
+  $('womit').onclick = function () { toggleRemove(wcur + 1); };
   document.addEventListener('keydown', function (e) {
     if (!S.ai || !photos.length) return; var t = e.target.tagName; if (t === 'TEXTAREA' || t === 'INPUT' || t === 'SELECT') return;
     if (e.key === 'ArrowRight') { e.preventDefault(); wgo(wcur + 1); }
@@ -502,7 +507,7 @@
       companies: companies(), attendees: attendees(), onlyPresent: !!S.onlyPresent,
       sections: [],
       openItems: S.openItems.filter(function (it) { return itemText(it).trim(); }).map(function (it) { return { text: it.text, action: it.action, closed: false }; }),
-      photos: photos.map(function (_, i) { return { n: i + 1, file: 'photos/' + photoName(i + 1), omitted: isOmitted(i + 1) }; })
+      photos: included().map(function (_, k) { return { n: k + 1, file: 'photos/' + photoName(k + 1) }; })
     };
   }
   function blankSections() {
@@ -543,12 +548,12 @@
     L.push('Open action items from previous reports (ask me which were closed, and when):');
     if (R.openItems.length) R.openItems.forEach(function (it, i) { L.push('O' + (i + 1) + '. ' + itemText(it)); }); else L.push('- none');
     L.push('');
-    var n = photos.length, om = S.omitted.filter(function (x) { return x <= n; });
-    L.push('Photos: ' + (n ? n + ' photos in the "photos" folder, numbered Photo (1) to Photo (' + n + ').' + (om.length ? ' Omitted (do not call out): ' + om.map(function (x) { return 'Photo (' + x + ')'; }).join(', ') + '.' : '') : 'none.'));
+    var inc = included(), n = inc.length;
+    L.push('Photos: ' + (n ? n + ' photos in the "photos" folder, numbered Photo (1) to Photo (' + n + '). My photo notes use these numbers.' : 'none.'));
     L.push('');
     L.push('Standing rules:'); L.push(rules); L.push('');
     L.push('My notes:'); L.push((S.notes || '').trim() || '[notes]');
-    var pn = []; S.wnotes.forEach(function (t, i) { t = (t || '').trim().replace(/\s+/g, ' '); if (t && i < n) pn.push('Photo (' + (i + 1) + '): ' + t); });
+    var pn = []; inc.forEach(function (orig, k) { var t = (S.wnotes[orig - 1] || '').trim().replace(/\s+/g, ' '); if (t) pn.push('Photo (' + (k + 1) + '): ' + t); });
     if (pn.length) { L.push('', 'My photo notes:'); L.push(pn.join('\n')); }
     return L.join('\n');
   }
@@ -561,7 +566,7 @@
       (S.tpl === 'multi' ? 'Multiple buildings' : 'Single building') + ' template, ' + heads + ' heading' + (heads === 1 ? '' : 's'),
       R.attendees.filter(function (a) { return a.present; }).length + ' people present',
       R.openItems.length + ' open action item' + (R.openItems.length === 1 ? '' : 's'),
-      photos.length + ' photo' + (photos.length === 1 ? '' : 's') + (S.omitted.length ? ' (' + S.omitted.length + ' omitted)' : '')
+      included().length + ' photo' + (included().length === 1 ? '' : 's') + ((S.removed || []).length ? ' (' + S.removed.length + ' removed)' : '')
     ].forEach(function (t) { u.appendChild(el('li', { text: t })); });
   }
 
@@ -585,7 +590,8 @@
   }
   function allPhotos(progress) {
     var out = {}, i = 0;
-    function next() { if (i >= photos.length) return Promise.resolve(out); var k = i++; return prep(k).then(function (u8) { out[k + 1] = u8; if (progress) progress(i, photos.length); return next(); }); }
+    var inc = included();
+    function next() { if (i >= inc.length) return Promise.resolve(out); var k = i++; return prep(inc[k] - 1).then(function (u8) { out[k + 1] = u8; if (progress) progress(i, inc.length); return next(); }); }
     return next();
   }
   function remember() { var p = proj(), n = parseInt(S.num, 10); if (p) { if (n > (p.last || 0)) p.last = n; p.lastPresent = S.roster.map(function (a) { return a.name; }); saveProjects(); } }
