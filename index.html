@@ -31,8 +31,6 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;letter-spacing:-.005em;padding:28px max(16px,env(safe-area-inset-left,0px)) 56px max(16px,env(safe-area-inset-right,0px))}
 header.top{max-width:1180px;margin:0 auto 28px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:20px}
 .controls{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding-top:14px}
-.controls .ai-keep{visibility:visible}
-body.ai-off .controls .ai-keep{visibility:hidden}
 @media(max-width:760px){header.top{grid-template-columns:minmax(0,1fr)}.controls{justify-content:flex-start;flex-wrap:wrap;padding-top:0}}
 .brand{display:flex;gap:16px;align-items:flex-start}
 .brand img{width:40px;height:40px;border-radius:9px;flex:none;margin-top:4px}
@@ -139,18 +137,9 @@ body.ai-on .noai-only{display:none!important}
       <div id="mvdrop" hidden style="position:absolute;right:0;top:calc(100% + 4px);z-index:10;min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.15);padding:4px;display:flex;flex-direction:column;gap:2px">
         <button class="btn" id="mvcopy" type="button" style="text-align:left;border-color:transparent">Copy session</button>
         <button class="btn" id="mvopen" type="button" style="text-align:left;border-color:transparent">Paste session</button></div></div>
-    <button class="btn ai-keep" id="setbtn" type="button">AI rules</button>
     <button class="btn" id="clear" type="button">Clear form</button>
   </div>
 </header>
-<section class="panel" id="setpanel" hidden style="max-width:1180px;margin:0 auto 16px;padding:14px 16px">
-  <h2>AI rules sent with every package</h2>
-  <div class="field" style="max-width:320px"><label for="firm">Firm name</label><input type="text" id="firm"></div>
-  <label for="rules">Standing rules. {FIRM} is replaced by the firm name.</label>
-  <textarea id="rules" style="min-height:260px"></textarea>
-  <div class="row" style="margin-top:8px"><button class="btn" id="rulesreset" type="button">Reset to default</button></div>
-  <p class="hint">Saved in this browser.</p>
-</section>
 <section class="panel" id="mvpanel" hidden style="max-width:1180px;margin:0 auto 16px;padding:12px 16px">
   <label for="mvbox">Paste a copied session here</label>
   <textarea id="mvbox" rows="3" style="min-height:60px" placeholder="Paste the copied session, then press Load."></textarea>
@@ -280,20 +269,20 @@ body.ai-on .noai-only{display:none!important}
 </main>
 
 <aside class="preview">
-  <section class="panel ai-only">
-    <h2>Brief for Claude</h2>
-    <pre id="out" aria-live="polite"></pre>
-    <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn primary big" id="pack" type="button">Make report package</button><button class="btn" id="copy" type="button">Copy brief only</button></div>
-    <p class="hint">Attach the zip in a Claude chat. Claude asks its questions, then builds the Word file with the office template.</p>
-    <div class="toast" id="toast"></div>
-  </section>
-  <section class="panel noai-only">
-    <h2>Word file</h2>
+  <section class="panel">
+    <h2>Report</h2>
     <ul class="summary" id="sum"></ul>
-    <div class="row" style="margin-top:12px"><button class="btn primary big" id="export" type="button">Export Word file</button></div>
-    <p class="hint">Header, people, headings, open action items and photos are filled in. You write the notes in Word.</p>
-    <div class="toast" id="xmsg"></div>
-    <ul class="warns" id="xwarn"></ul>
+    <div class="ai-only">
+      <div class="row" style="margin-top:14px"><button class="btn primary big" id="pack" type="button">Make report package</button></div>
+      <p class="hint">Attach the zip in a Claude chat. Claude asks its questions, then builds the Word file with the office template.</p>
+      <div class="toast" id="toast"></div>
+    </div>
+    <div class="noai-only">
+      <div class="row" style="margin-top:14px"><button class="btn primary big" id="export" type="button">Export Word file</button></div>
+      <p class="hint">Header, people, headings, open action items and photos are filled in. You write the notes in Word.</p>
+      <div class="toast" id="xmsg"></div>
+      <ul class="warns" id="xwarn"></ul>
+    </div>
   </section>
 </aside>
 </div>

@@ -7,9 +7,11 @@
   var SINGLE_SUG = ['SITE', 'EXTERIOR', 'INTERIOR', 'MEPFP', 'COMMUNITY ROOM', 'OTHERS'];
   var SUBS = ['Foundation', 'Exterior', 'Structural', 'Interior', 'MEPFP', 'Others'];
 
+  var FIRM = 'UNION'; // fixed for the office
+  // Standing rules sent with every package. Office-wide and not editable on the page: change them here.
   var DEFAULT_RULES = [
     'WORDING (the architect observes; the contractor supervises and inspects)',
-    '- Use observe/observation, review, discuss, recommend, note. Never inspect/inspection, supervise, direct, instruct or order.',
+    '- Use observe/observation, review, discuss, recommend, advise, note. Never inspect/inspection, supervise, direct, instruct or order.',
     '- Use "reviewed", never "approved".',
     '- Never "unsafe", "hazard", "dangerous", "violation" or "mold". Describe the physical condition neutrally, without legal conclusions.',
     '- Never "complete" or "done" unless I confirmed it. If my notes are unclear, ask me before building.',
@@ -29,11 +31,11 @@
     '4. Keep my meaning exactly. Fix grammar only. Do not add causes, costs, reasons or conclusions I did not say.',
     '5. Tense: past tense for what was observed in place ("were installed", "was poured"), present progressive for ongoing work ("is being roughed in"), "is still to be installed" for work that remains.',
     '6. Keep my abbreviations (SK, CW, 430 board).',
-    '7. No filler ("for consideration", "it was noted that", "currently"). Two lines or less per item where possible.',
+    '7. Keep each line succinct. No filler.',
     '',
     'ACTION ITEMS',
     '- Phrase as "{FIRM} to ..."; "{FIRM} (initials) to ..." when I name a person. Combine actions with the same owner.',
-    '- Where my notes name no owner, write no action item and ask me.',
+    '- Where my notes name no owner, write the action without an owner (for example "The door swing is to be revised.") and flag it in your questions to me.',
     '',
     'HEADINGS',
     '- Single building: area and trade headings, as in the template: SITE, EXTERIOR, UNIT 101, MEPFP, COMMUNITY ROOM, OTHERS and so on.',
@@ -112,13 +114,13 @@
   function blank() {
     return { rv: RV, ai: true, projId: '', tpl: 'single', num: '', numAuto: true, date: '', time: '', weather: '', by: '', byi: '',
       roster: [], present: {}, onlyPresent: false, heads: ['SITE'], site: true, buildings: [{ title: 'BUILDING 1', subs: [] }],
-      openItems: [], notes: '', wnotes: [], removed: [], firm: 'UNION', rules: DEFAULT_RULES, prevName: '' };
+      openItems: [], notes: '', wnotes: [], removed: [], prevName: '' };
   }
   function saveDraft() { ls('set', DKEY, JSON.stringify(S)); }
   (function () { var t = ls('get', DKEY); if (!t) return; try { var d = JSON.parse(t); if (d && d.rv === RV) { var b = blank(); Object.keys(b).forEach(function (k) { if (d[k] != null) S[k] = d[k]; }); } } catch (e) { } })();
 
   function proj() { for (var i = 0; i < PROJECTS.length; i++) if (PROJECTS[i].id === S.projId) return PROJECTS[i]; return null; }
-  function companies() { var p = proj() || {}, c = p.companies || {}; return { UNS: S.firm || 'UNION', OWN: c.OWN || '', GC: c.GC || '', STR: c.STR || '', MEP: c.MEP || '', CIV: c.CIV || '' }; }
+  function companies() { var p = proj() || {}, c = p.companies || {}; return { UNS: FIRM, OWN: c.OWN || '', GC: c.GC || '', STR: c.STR || '', MEP: c.MEP || '', CIV: c.CIV || '' }; }
 
   // ---------- helpers ----------
   function el(tag, attrs, kids) {
@@ -138,7 +140,6 @@
     document.body.className = S.ai ? 'ai-on' : 'ai-off';
     $('useai').checked = S.ai;
     $('modeline').textContent = S.ai ? 'AI on: makes a zip for Claude, which asks its questions and builds the Word file from your notes.' : 'AI off: exports a Word file with the header, people, headings and photos filled in. You write the notes.';
-    if (!S.ai) $('setpanel').hidden = true;
     $('oihint').textContent = S.ai ? 'Claude will ask which of these were closed, and when.' : 'These go in the table unticked. Tick the ones that were closed in Word.';
     drawWalk();
   }
@@ -203,11 +204,11 @@
   document.querySelectorAll('input[name=tpl]').forEach(function (r) { r.onchange = function () { S.tpl = r.value; var p = proj(); if (p) { p.template = S.tpl; saveProjects(); } drawTpl(); changed(); }; });
 
   // ---------- report fields ----------
-  [['num', 'num'], ['date', 'date'], ['time', 'time'], ['weather', 'weather'], ['by', 'by'], ['byi', 'byi'], ['notes', 'notes'], ['firm', 'firm'], ['rules', 'rules']].forEach(function (f) {
+  [['num', 'num'], ['date', 'date'], ['time', 'time'], ['weather', 'weather'], ['by', 'by'], ['byi', 'byi'], ['notes', 'notes']].forEach(function (f) {
     $(f[0]).addEventListener('input', function () { S[f[1]] = $(f[0]).value; if (f[0] === 'num') S.numAuto = false; changed(); });
   });
   $('onlypresent').onchange = function () { S.onlyPresent = $('onlypresent').checked; changed(); };
-  function fillFields() { ['num', 'date', 'time', 'weather', 'by', 'byi', 'notes', 'firm', 'rules'].forEach(function (k) { $(k).value = S[k] || ''; }); $('onlypresent').checked = !!S.onlyPresent; }
+  function fillFields() { ['num', 'date', 'time', 'weather', 'by', 'byi', 'notes'].forEach(function (k) { $(k).value = S[k] || ''; }); $('onlypresent').checked = !!S.onlyPresent; }
 
   // ---------- roster ----------
   function drawRoster() {
@@ -527,7 +528,7 @@
   // ---------- brief (AI on) ----------
   function brief() {
     var p = proj() || {}, R = baseReport(), L = [];
-    var rules = (S.rules || DEFAULT_RULES).replace(/\{FIRM\}/g, S.firm || 'UNION');
+    var rules = DEFAULT_RULES.replace(/\{FIRM\}/g, FIRM);
     L.push('Need a new field report. Everything for it is in this zip. Read this brief first, then follow "01 PROCEDURE - how to build the report.md".', '');
     L.push('Project: ' + (p.name ? (p.code ? p.code + ' | ' : '') + p.name + (p.number ? ', Project #' + p.number : '') : '[choose a project]'));
     if (p.address) L.push('Address: ' + p.address);
@@ -563,14 +564,16 @@
     var u = $('sum'); u.textContent = ''; var p = proj(), R = baseReport();
     var heads = S.tpl === 'single' ? S.heads.length : (S.site !== false ? 1 : 0) + S.buildings.length;
     [p ? (p.code + ' | ' + p.name + ', report ' + two(S.num || '?')) : 'No project chosen',
-      (S.tpl === 'multi' ? 'Multiple buildings' : 'Single building') + ' template, ' + heads + ' heading' + (heads === 1 ? '' : 's'),
+      (S.tpl === 'multi' ? 'Multiple buildings' : 'Single building') + ' template' + (S.ai ? '' : ', ' + heads + ' heading' + (heads === 1 ? '' : 's')),
       R.attendees.filter(function (a) { return a.present; }).length + ' people present',
       R.openItems.length + ' open action item' + (R.openItems.length === 1 ? '' : 's'),
-      included().length + ' photo' + (included().length === 1 ? '' : 's') + ((S.removed || []).length ? ' (' + S.removed.length + ' removed)' : '')
-    ].forEach(function (t) { u.appendChild(el('li', { text: t })); });
+      included().length + ' photo' + (included().length === 1 ? '' : 's') + ((S.removed || []).length ? ' (' + S.removed.length + ' removed)' : ''),
+      S.ai ? ((S.notes || '').trim() ? 'Notes added' : 'No notes yet') + ', ' + pnCount() + ' photo note' + (pnCount() === 1 ? '' : 's') : null
+    ].forEach(function (t) { if (t) u.appendChild(el('li', { text: t })); });
   }
 
-  function render() { if (S.ai) $('out').textContent = brief(); else drawSummary(); }
+  function pnCount() { return included().filter(function (n) { return (S.wnotes[n - 1] || '').trim(); }).length; }
+  function render() { drawSummary(); }
   function changed() { saveDraft(); render(); }
 
   // ---------- files ----------
@@ -633,15 +636,8 @@
     }).catch(function (e) { msg.style.color = 'var(--warn)'; msg.textContent = 'Could not build the package' + (e && e.message ? ' (' + e.message + ')' : '') + '.'; })
       .then(function () { $('pack').disabled = false; });
   };
-  $('copy').onclick = function () {
-    var t = brief(), b = $('copy');
-    function done() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy brief only'; }, 1400); }
-    try { navigator.clipboard.writeText(t).then(done, function () { }); } catch (e) { }
-  };
 
   // ---------- settings, session, clear ----------
-  $('setbtn').onclick = function () { var p = $('setpanel'); p.hidden = !p.hidden; if (!p.hidden) $('rules').focus(); };
-  $('rulesreset').onclick = function () { S.rules = DEFAULT_RULES; S.firm = 'UNION'; fillFields(); changed(); };
   function mvClose() { $('mvdrop').hidden = true; $('mvmenu').setAttribute('aria-expanded', 'false'); }
   $('mvmenu').onclick = function (e) { e.stopPropagation(); var d = $('mvdrop'); d.hidden = !d.hidden; $('mvmenu').setAttribute('aria-expanded', String(!d.hidden)); };
   document.addEventListener('click', function (e) { if (!$('mvdrop').hidden && !$('mvdrop').contains(e.target)) mvClose(); });
@@ -663,7 +659,7 @@
     } catch (e) { m.style.color = 'var(--warn)'; m.textContent = 'That does not look like a copied session.'; }
   };
   $('clear').onclick = function () {
-    var keep = { ai: S.ai, firm: S.firm, rules: S.rules, by: S.by, byi: S.byi };
+    var keep = { ai: S.ai, by: S.by, byi: S.byi };
     S = blank(); Object.keys(keep).forEach(function (k) { S[k] = keep[k]; });
     photos = []; prepCache = {}; wurls = {}; $('zipstatus').className = 'status'; $('zipstatus').textContent = 'No photos loaded.'; $('previnfo').className = 'status'; $('previnfo').textContent = 'No report loaded.';
     $('xwarn').textContent = ''; $('xmsg').textContent = ''; $('toast').textContent = '';
@@ -671,7 +667,6 @@
   };
 
   function init() {
-    if (!S.rules) S.rules = DEFAULT_RULES;
     fillFields(); renderProjects(); suggestNum(); applyMode(); drawTpl(); drawRoster(); drawOI(); drawThumbs(); render();
   }
   init();
