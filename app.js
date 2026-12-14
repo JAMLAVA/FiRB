@@ -629,7 +629,7 @@
 
   function pnCount() { return included().filter(function (n) { return (S.wnotes[n - 1] || '').trim(); }).length; }
   function render() { drawSummary(); }
-  function changed() { saveDraft(); render(); }
+  function changed() { saveDraft(); render(); record(); }
 
   // ---------- files ----------
   function fetchBin(path) { return fetch(path).then(function (r) { if (!r.ok) throw new Error(path); return r.arrayBuffer(); }); }
@@ -692,33 +692,42 @@
       .then(function () { $('pack').disabled = false; });
   };
 
-  // ---------- settings, session, clear ----------
-  function mvClose() { $('mvdrop').hidden = true; $('mvmenu').setAttribute('aria-expanded', 'false'); }
-  $('mvmenu').onclick = function (e) { e.stopPropagation(); var d = $('mvdrop'); d.hidden = !d.hidden; $('mvmenu').setAttribute('aria-expanded', String(!d.hidden)); };
-  document.addEventListener('click', function (e) { if (!$('mvdrop').hidden && !$('mvdrop').contains(e.target)) mvClose(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') mvClose(); });
-  $('mvcopy').onclick = function () {
-    var t = 'FRB4:' + btoa(unescape(encodeURIComponent(JSON.stringify({ s: S, projects: PROJECTS })))), b = $('mvcopy');
-    $('mvbox').value = t;
-    try { navigator.clipboard.writeText(t).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy session'; mvClose(); }, 1200); }, function () { mvClose(); $('mvpanel').hidden = false; $('mvbox').select(); }); } catch (e) { mvClose(); $('mvpanel').hidden = false; }
-  };
-  $('mvopen').onclick = function () { mvClose(); var p = $('mvpanel'); p.hidden = !p.hidden; if (!p.hidden) $('mvbox').focus(); };
-  $('mvload').onclick = function () {
-    var m = $('mvmsg');
-    try {
-      var t = $('mvbox').value.trim(); if (t.indexOf('FRB4:') !== 0) throw new Error();
-      var d = JSON.parse(decodeURIComponent(escape(atob(t.slice(5)))));
-      (d.projects || []).forEach(function (np) { var f = PROJECTS.filter(function (x) { return x.id === np.id; })[0]; if (!f) PROJECTS.push(np); else (np.roster || []).forEach(function (r) { if (!f.roster.some(function (x) { return x.name === r.name; })) f.roster.push(r); }); });
-      saveProjects(); var b = blank(); Object.keys(b).forEach(function (k) { if (d.s && d.s[k] != null) S[k] = d.s[k]; });
-      init(); m.style.color = ''; m.textContent = 'Loaded. ' + (photos.length ? '' : 'Load the photos again to see your photo notes.');
-    } catch (e) { m.style.color = 'var(--warn)'; m.textContent = 'That does not look like a copied session.'; }
-  };
+  // ---------- undo / redo ----------
+  // Every change saves a snapshot of the form and the projects. Typing in one box counts as one step per pause.
+  var hist = [], hi = -1, lastRec = 0, lastField = null, restoring = false;
+  function snap() { return JSON.stringify({ s: S, p: PROJECTS }); }
+  function record() {
+    if (restoring) return;
+    var t = snap(); if (hi >= 0 && hist[hi] === t) return;
+    var a = document.activeElement, typing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|date|)$/.test(a.type)));
+    var now = Date.now();
+    if (typing && a === lastField && now - lastRec < 1200 && hi > 0) hist[hi] = t;
+    else { hist = hist.slice(0, hi + 1); hist.push(t); if (hist.length > 200) hist.shift(); hi = hist.length - 1; }
+    lastRec = now; lastField = typing ? a : null; undoButtons();
+  }
+  function undoButtons() { $('undo').disabled = hi <= 0; $('redo').disabled = hi >= hist.length - 1; }
+  function restore(i) {
+    if (i < 0 || i >= hist.length) return;
+    hi = i; var d = JSON.parse(hist[hi]); restoring = true;
+    S = d.s; PROJECTS = d.p; saveProjects(); saveDraft();
+    init(); lastField = null; restoring = false; undoButtons();
+  }
+  $('undo').onclick = function () { restore(hi - 1); };
+  $('redo').onclick = function () { restore(hi + 1); };
+  document.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    var t = e.target.tagName; if (t === 'TEXTAREA' || t === 'INPUT' || t === 'SELECT') return; // the box's own undo
+    var k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); restore(hi - 1); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); restore(hi + 1); }
+  });
+
   $('clear').onclick = function () {
     var keep = { ai: S.ai, by: S.by, byi: S.byi };
     S = blank(); Object.keys(keep).forEach(function (k) { S[k] = keep[k]; });
     photos = []; prepCache = {}; wurls = {}; $('zipstatus').className = 'status'; $('zipstatus').textContent = 'No photos loaded.'; $('previnfo').className = 'status'; $('previnfo').textContent = 'No report loaded.';
     $('xwarn').textContent = ''; $('xmsg').textContent = ''; $('toast').textContent = '';
-    init();
+    init(); lastField = null; record();
   };
 
   function init() {
@@ -726,5 +735,6 @@
     fillFields(); renderProjects(); suggestNum(); applyMode(); drawTpl(); drawRoster(); drawOI(); drawThumbs(); render();
   }
   init();
+  record();
   window.FRPB_DEFAULTS = { rules: DEFAULT_RULES, procedure: PROCEDURE };
 })();
