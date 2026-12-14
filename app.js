@@ -113,7 +113,7 @@
   var S = blank();
   function blank() {
     return { rv: RV, ai: true, projId: '', tpl: 'single', num: '', numAuto: true, date: '', time: '', weather: '', by: '', byi: '',
-      roster: [], present: {}, onlyPresent: false, heads: ['SITE'], site: true, buildings: [{ title: 'BUILDING 1', subs: [] }],
+      roster: [], present: {}, onlyPresent: false, heads: ['SITE'], buildings: [{ title: 'SITE', subs: [] }, { title: 'BUILDING 1', subs: [] }],
       openItems: [], notes: '', wnotes: [], removed: [], prevName: '' };
   }
   function saveDraft() { ls('set', DKEY, JSON.stringify(S)); }
@@ -257,14 +257,15 @@
       var x = el('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Remove ' + h, onclick: function () { S.heads.splice(i, 1); drawHeads(); changed(); } });
       list.appendChild(el('div', { class: 'li' }, [el('strong', { text: h }), el('div', { class: 'acts' }, [up, x])]));
     });
-    $('msite').checked = S.site !== false;
     var bl = $('blist'); bl.textContent = '';
     S.buildings.forEach(function (b, i) {
       var t = el('input', { type: 'text', value: b.title, 'aria-label': 'Building name' });
       t.onchange = function () { b.title = t.value.trim().toUpperCase() || b.title; t.value = b.title; changed(); };
       var x = el('button', { class: 'x', type: 'button', text: '×', 'aria-label': 'Remove ' + b.title, onclick: function () { S.buildings.splice(i, 1); drawHeads(); changed(); } });
+      var isSite = b.title === 'SITE';
       var chips = el('div', { class: 'chips' });
-      SUBS.forEach(function (s) {
+      if (isSite) chips.appendChild(el('p', { class: 'hint', style: 'margin:0', text: 'Bullets go straight under SITE.' }));
+      if (!isSite) SUBS.forEach(function (s) {
         var on = b.subs.indexOf(s) >= 0;
         chips.appendChild(el('button', { class: 'chip toggle' + (on ? ' on' : ''), type: 'button', text: s, 'aria-pressed': String(on), onclick: function () { if (on) b.subs.splice(b.subs.indexOf(s), 1); else b.subs.push(s); b.subs.sort(function (a, c) { return SUBS.indexOf(a) - SUBS.indexOf(c); }); drawHeads(); changed(); } }));
       });
@@ -273,9 +274,8 @@
   }
   function addHead() { var v = $('hnew').value.trim().toUpperCase(); if (!v) return; if (S.heads.indexOf(v) < 0) S.heads.push(v); $('hnew').value = ''; drawHeads(); changed(); }
   $('hadd').onclick = addHead; $('hnew').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addHead(); } });
-  function addBld() { var v = $('bnew').value.trim().toUpperCase(); if (!v) v = 'BUILDING ' + (S.buildings.length + 1); S.buildings.push({ title: v, subs: [] }); $('bnew').value = ''; drawHeads(); changed(); }
+  function addBld() { var v = $('bnew').value.trim().toUpperCase(); if (!v) v = 'BUILDING ' + (S.buildings.filter(function (b) { return b.title !== 'SITE'; }).length + 1); S.buildings.push({ title: v, subs: [] }); $('bnew').value = ''; drawHeads(); changed(); }
   $('badd').onclick = addBld; $('bnew').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addBld(); } });
-  $('msite').onchange = function () { S.site = $('msite').checked; changed(); };
 
   // ---------- open action items ----------
   function itemText(it) { return [it.text, it.action].filter(Boolean).join(' '); }
@@ -520,7 +520,7 @@
   function blankSections() {
     var e = function () { return [{ text: '' }]; };
     if (S.tpl === 'single') return S.heads.map(function (h) { return { title: h, items: e() }; });
-    var out = []; if (S.site !== false) out.push({ title: 'SITE', items: e() });
+    var out = [];
     S.buildings.forEach(function (b) { out.push({ title: b.title, items: b.subs.length ? [] : e(), subsections: b.subs.map(function (s) { return { title: s, items: e() }; }) }); });
     return out;
   }
@@ -568,7 +568,7 @@
   // ---------- summary (AI off) ----------
   function drawSummary() {
     var u = $('sum'); u.textContent = ''; var p = proj(), R = baseReport();
-    var heads = S.tpl === 'single' ? S.heads.length : (S.site !== false ? 1 : 0) + S.buildings.length;
+    var heads = S.tpl === 'single' ? S.heads.length : S.buildings.length;
     [p ? (p.code + ' | ' + p.name + ', report ' + two(S.num || '?')) : 'No project chosen',
       (S.tpl === 'multi' ? 'Multiple buildings' : 'Single building') + ' template' + (S.ai ? '' : ', ' + heads + ' heading' + (heads === 1 ? '' : 's')),
       R.attendees.filter(function (a) { return a.present; }).length + ' people present',
@@ -673,6 +673,7 @@
   };
 
   function init() {
+    if (S.site !== undefined) { if (S.site !== false && !S.buildings.some(function (b) { return b.title === 'SITE'; })) S.buildings.unshift({ title: 'SITE', subs: [] }); delete S.site; }
     fillFields(); renderProjects(); suggestNum(); applyMode(); drawTpl(); drawRoster(); drawOI(); drawThumbs(); render();
   }
   init();

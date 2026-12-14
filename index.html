@@ -66,6 +66,7 @@ textarea{resize:vertical;min-height:96px;line-height:1.5}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--soft);color:var(--fg);border-radius:999px;padding:8px 14px;font:600 .85rem/1 var(--sans);min-height:36px}
 .chip.toggle{cursor:pointer}
+.chip.toggle:not(.on){background:transparent;box-shadow:inset 0 0 0 1px var(--field-line)}
 .chip.on{background:var(--pick);color:var(--pick-ink)}
 .chip.sug{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--fg)}
 .sublabel{font-size:.84rem;font-weight:600;color:var(--muted);margin-top:14px}
@@ -221,7 +222,6 @@ body.ai-on .noai-only{display:none!important}
       <div class="row" style="margin-top:8px"><input type="text" id="hnew" placeholder="Add a heading, e.g. UNIT 101" aria-label="Add a heading"><button class="btn" id="hadd" type="button">Add</button></div>
     </div>
     <div id="hmulti" hidden>
-      <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="msite" style="width:auto" checked> SITE</label>
       <div id="blist"></div>
       <div class="row" style="margin-top:8px"><input type="text" id="bnew" placeholder="Add a building, e.g. BUILDING 3" aria-label="Add a building"><button class="btn" id="badd" type="button">Add</button></div>
     </div>
