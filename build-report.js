@@ -214,7 +214,7 @@
   function bulletXml(T, item) {
     var note = sentence(item.text), ref = photoRef(item.photos), act = sentence(item.action);
     var p = T.bulletP, open = p.match(/^<w:p\b[^>]*>/)[0].replace(/\/>$/, '>');
-    var pp = addToPPr(pPr(p), '<w:keepLines/>');
+    var pp = addToPPr(pPr(p).replace(/<w:keepNext\/>/g, ''), '<w:keepLines/>');
     var noteText = [note, ref].filter(Boolean).join(' ');
     var body = (noteText ? run(T.noteRPr, noteText + (act ? ' ' : '')) : '') + (act ? run(T.actRPr, act) : '');
     return open + pp + body + '</w:p>';
@@ -223,7 +223,9 @@
     var p = sub ? T.subHeadP : T.secHeadP;
     if (!p) p = T.secHeadP;
     var open = p.match(/^<w:p\b[^>]*>/)[0].replace(/\/>$/, '>');
-    var pp = addToPPr(pPr(p), '<w:keepNext/>');
+    // No keep-with-next here: inside a table cell Word applies it to the whole row, keeps every row
+    // with the next one and pushes the observations table off page 1.
+    var pp = pPr(p).replace(/<w:keepNext\/>/g, '');
     return open + pp + run(firstRunPr(p), title) + '</w:p>';
   }
   function sectionRow(T, s) {
